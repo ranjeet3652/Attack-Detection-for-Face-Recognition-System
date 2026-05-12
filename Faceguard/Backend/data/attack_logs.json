@@ -1,0 +1,158 @@
+[
+  {
+    "timestamp": "2026-05-09T07:17:17Z",
+    "attack_type": "photo_spoof",
+    "severity": 8,
+    "confidence": 0.7239,
+    "details": {
+      "lbp_variance": 12.3,
+      "low_freq_ratio": 0.87,
+      "sat_variance": 210.5,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:21Z",
+    "attack_type": "deepfake",
+    "severity": 9,
+    "confidence": 0.8643,
+    "details": {
+      "block_artifact_score": 0.72,
+      "color_inconsistency": 0.55,
+      "gradient_entropy": 2.1,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:25Z",
+    "attack_type": "file_tamper",
+    "severity": 10,
+    "confidence": 0.7521,
+    "details": {
+      "file": "data/faces.pkl",
+      "expected": "a3f9c1\u2026",
+      "actual": "d7e2b4\u2026",
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:29Z",
+    "attack_type": "adversarial",
+    "severity": 7,
+    "confidence": 0.8468,
+    "details": {
+      "noise_level": 14.5,
+      "hf_kurtosis": 18.2,
+      "hist_entropy": 4.1,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:33Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.7526,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:35Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.8582,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:38Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.7303,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:40Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.9634,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:42Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.7871,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:45Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.8548,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:47Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.9556,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:49Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.936,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  },
+  {
+    "timestamp": "2026-05-09T07:17:52Z",
+    "attack_type": "intrusion",
+    "severity": 9,
+    "confidence": 0.8818,
+    "details": {
+      "recent_failures": 7,
+      "recent_attempts": 8,
+      "window_seconds": 60,
+      "simulated": true
+    }
+  }
+]

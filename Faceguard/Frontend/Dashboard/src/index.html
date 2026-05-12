@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>FaceGuard — Attack Detection Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+  :root{
+    --bg:#080c14;--bg2:#0e1520;--bg3:#141d2e;--border:#1e2d45;
+    --text:#e2eaf6;--muted:#6b809e;--accent:#3b82f6;--danger:#ef4444;
+    --warn:#f59e0b;--success:#22c55e;--purple:#a855f7;--teal:#14b8a6;
+    --font:'Space Grotesk',sans-serif;--mono:'JetBrains Mono',monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+
+  /* ── LOGIN ── */
+  #login-overlay{
+    position:fixed;inset:0;background:var(--bg);z-index:99999;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #login-overlay.hidden{display:none}
+  .login-box{
+    background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+    padding:40px;width:380px;display:flex;flex-direction:column;gap:18px;
+  }
+  .login-box h2{font-size:22px;font-weight:700;color:var(--accent)}
+  .login-box p{font-size:13px;color:var(--muted)}
+  .login-role-tabs{display:flex;gap:4px;background:var(--bg3);padding:3px;border-radius:8px}
+  .login-role-tab{flex:1;padding:8px;text-align:center;font-size:13px;border-radius:6px;
+    cursor:pointer;color:var(--muted);transition:all .15s;user-select:none}
+  .login-role-tab.active{background:var(--bg2);color:var(--text);font-weight:600}
+  .login-field label{display:block;font-size:11px;color:var(--muted);
+    font-family:var(--mono);text-transform:uppercase;margin-bottom:5px}
+  .login-input{
+    background:var(--bg3);border:1px solid var(--border);color:var(--text);
+    padding:10px 14px;border-radius:8px;font-family:var(--font);font-size:13px;
+    width:100%;outline:none;transition:border-color .15s;
+  }
+  .login-input:focus{border-color:var(--accent)}
+  .login-btn{
+    background:var(--accent);color:#fff;border:none;padding:12px;border-radius:8px;
+    font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;
+    transition:opacity .15s;width:100%;
+  }
+  .login-btn:hover{opacity:.85}
+  .login-err{font-size:12px;color:var(--danger);text-align:center;
+    display:none;padding:8px;background:rgba(239,68,68,.1);border-radius:6px}
+
+  /* ── GLOBAL ALERT BAR ── */
+  #global-alert-bar{
+    display:none;position:fixed;top:0;left:0;right:0;z-index:9998;
+    background:var(--danger);color:#fff;padding:12px 24px;
+    align-items:center;justify-content:space-between;gap:16px;
+    font-weight:600;font-size:14px;letter-spacing:.3px;
+    animation:alert-bar-in .3s ease;box-shadow:0 4px 24px rgba(239,68,68,.5);
+  }
+  #global-alert-bar.warn-bar{background:var(--warn)}
+  @keyframes alert-bar-in{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+  .alert-bar-left{display:flex;align-items:center;gap:12px}
+  .alert-pulse{width:10px;height:10px;border-radius:50%;background:#fff;
+    animation:apulse .6s infinite alternate;flex-shrink:0}
+  @keyframes apulse{from{opacity:1;transform:scale(1)}to{opacity:.4;transform:scale(.7)}}
+  .alert-bar-close{background:rgba(255,255,255,.25);border:none;color:#fff;
+    padding:4px 12px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600}
+
+  /* ── TOAST ── */
+  #toast-container{position:fixed;top:70px;right:20px;z-index:9997;
+    display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .toast{
+    background:var(--bg2);border:1px solid var(--danger);border-radius:12px;
+    padding:14px 16px;min-width:300px;max-width:360px;pointer-events:auto;
+    animation:toast-in .35s cubic-bezier(.21,1.02,.73,1);
+    box-shadow:0 8px 32px rgba(239,68,68,.35);cursor:pointer;
+  }
+  .toast.warn{border-color:var(--warn);box-shadow:0 8px 32px rgba(245,158,11,.25)}
+  .toast.info{border-color:var(--teal);box-shadow:0 8px 32px rgba(20,184,166,.2)}
+  .toast.ok  {border-color:var(--success);box-shadow:0 8px 32px rgba(34,197,94,.2)}
+  @keyframes toast-in{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+  @keyframes toast-out{from{opacity:1}to{opacity:0;transform:translateX(30px)}}
+  .toast-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .toast-icon{font-size:16px}
+  .toast-title{font-size:13px;font-weight:700;flex:1}
+  .toast.warn  .toast-title{color:var(--warn)}
+  .toast.info  .toast-title{color:var(--teal)}
+  .toast.ok    .toast-title{color:var(--success)}
+  .toast:not(.warn):not(.info):not(.ok) .toast-title{color:var(--danger)}
+  .toast-close{color:var(--muted);font-size:16px;cursor:pointer;
+    background:none;border:none;padding:0;line-height:1}
+  .toast-body{font-size:11px;color:var(--muted);font-family:var(--mono);
+    line-height:1.6;white-space:pre-line}
+  .toast-progress{height:3px;background:rgba(255,255,255,.1);border-radius:2px;
+    margin-top:10px;overflow:hidden}
+  .toast-progress-fill{height:100%;background:var(--danger);border-radius:2px;
+    animation:progress-drain linear forwards}
+  .toast.warn .toast-progress-fill{background:var(--warn)}
+  .toast.ok   .toast-progress-fill{background:var(--success)}
+  @keyframes progress-drain{from{width:100%}to{width:0%}}
+
+  /* ── LAYOUT ── */
+  .layout{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+  .sidebar{
+    background:var(--bg2);border-right:1px solid var(--border);
+    padding:24px 0;display:flex;flex-direction:column;gap:4px;
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+  }
+  .logo{padding:0 20px 20px;border-bottom:1px solid var(--border);margin-bottom:8px}
+  .logo h1{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:-.5px}
+  .logo p{font-size:11px;color:var(--muted);margin-top:2px;font-family:var(--mono)}
+  .user-badge{
+    margin:0 12px 4px;padding:8px 12px;background:var(--bg3);
+    border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;gap:8px;
+  }
+  .user-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .user-avatar.admin  {background:rgba(239,68,68,.2);color:var(--danger)}
+  .user-avatar.monitor{background:rgba(59,130,246,.2);color:var(--accent)}
+  .user-name{font-size:12px;font-weight:600}
+  .user-role{font-size:10px;color:var(--muted);font-family:var(--mono)}
+  .monitor-live-badge{
+    align-items:center;gap:6px;margin:0 12px 4px;padding:6px 12px;
+    background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);
+    border-radius:8px;font-size:11px;color:var(--success);font-family:var(--mono);
+    display:none;
+  }
+  .monitor-live-dot{width:6px;height:6px;border-radius:50%;background:var(--success);
+    animation:pulse-dot 1s infinite}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;padding:9px 20px;font-size:13px;
+    color:var(--muted);cursor:pointer;border-left:2px solid transparent;transition:all .15s;
+  }
+  .nav-item:hover{color:var(--text);background:rgba(59,130,246,.07)}
+  .nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(59,130,246,.1)}
+  .nav-item.admin-nav{opacity:.45;cursor:not-allowed}
+  .nav-icon{font-size:15px;width:18px;text-align:center}
+  .nav-badge{font-size:9px;background:var(--danger);color:#fff;
+    padding:1px 5px;border-radius:4px;margin-left:auto}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--success);
+    margin-left:auto;animation:pulse-dot 2s infinite}
+  @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+  .logout-btn{
+    margin:auto 12px 0;padding:8px 12px;background:rgba(239,68,68,.1);
+    border:1px solid rgba(239,68,68,.3);border-radius:8px;color:var(--danger);
+    font-size:12px;cursor:pointer;text-align:center;transition:all .15s;
+  }
+  .logout-btn:hover{background:rgba(239,68,68,.2)}
+
+  .main{padding:28px;display:flex;flex-direction:column;gap:20px;overflow-y:auto}
+
+  /* ── HEADER ── */
+  .header{display:flex;justify-content:space-between;align-items:center}
+  .header h2{font-size:22px;font-weight:600}
+  .meta{font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .badge{display:inline-flex;align-items:center;gap:5px;
+    padding:4px 10px;border-radius:20px;font-size:11px;font-weight:500}
+  .badge-danger {background:rgba(239,68,68,.15);color:var(--danger);border:1px solid rgba(239,68,68,.3)}
+  .badge-success{background:rgba(34,197,94,.12);color:var(--success);border:1px solid rgba(34,197,94,.3)}
+
+  /* ── STAT CARDS ── */
+  .stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  .stat-card{
+    background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+    padding:18px 16px;position:relative;overflow:hidden;
+  }
+  .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;
+    height:2px;background:var(--c,var(--accent))}
+  .stat-card .val{font-size:30px;font-weight:700;font-family:var(--mono)}
+  .stat-card .lbl{font-size:11px;color:var(--muted);margin-top:4px;
+    text-transform:uppercase;letter-spacing:.5px}
+
+  /* ── CHARTS ── */
+  .charts-row{display:grid;grid-template-columns:1fr 300px;gap:16px}
+  .card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px}
+  .card-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.5px;margin-bottom:16px}
+
+  /* ── FEED ── */
+  .feed{display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto}
+  .feed::-webkit-scrollbar{width:4px}
+  .feed::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+  .feed-item{
+    display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:start;
+    background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+    padding:10px 12px;font-size:12px;animation:slide-in .3s ease;
+  }
+  @keyframes slide-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .feed-dot{width:8px;height:8px;border-radius:50%;margin-top:3px}
+  .feed-dot.critical{background:var(--danger);box-shadow:0 0 6px var(--danger)}
+  .feed-dot.high    {background:var(--warn)}
+  .feed-dot.medium  {background:var(--purple)}
+  .feed-dot.ok-dot  {background:var(--success)}
+  .feed-dot.info    {background:var(--teal)}
+  .feed-type{font-weight:600}
+  .feed-conf{font-size:10px;color:var(--muted);font-family:var(--mono)}
+  .feed-ts  {font-size:10px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+
+  /* ── CAMERA ── */
+  .camera-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  video,canvas{width:100%;border-radius:8px;display:block}
+  .cam-box{position:relative;background:#000;border-radius:8px;min-height:200px;
+    display:flex;align-items:center;justify-content:center}
+  .cam-placeholder{color:var(--muted);font-size:13px;font-family:var(--mono)}
+  .cam-overlay{
+    position:absolute;top:0;left:0;right:0;bottom:0;border-radius:8px;
+    pointer-events:none;border:2px solid var(--success);transition:border-color .3s;
+  }
+  .cam-overlay.threat      {border-color:var(--danger);animation:threat-pulse .8s infinite}
+  .cam-overlay.unauthorized{border-color:var(--warn);animation:threat-pulse .8s infinite}
+  @keyframes threat-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .cam-label{
+    position:absolute;bottom:10px;left:10px;
+    background:rgba(8,12,20,.85);backdrop-filter:blur(4px);
+    padding:4px 10px;border-radius:20px;font-size:11px;font-family:var(--mono);
+  }
+  .cam-verify-label{
+    position:absolute;top:10px;left:10px;
+    background:rgba(8,12,20,.85);backdrop-filter:blur(4px);
+    padding:4px 10px;border-radius:20px;font-size:11px;font-family:var(--mono);
+    display:none;
+  }
+
+  /* ── BUTTONS ── */
+  .btn{padding:8px 16px;border-radius:8px;border:1px solid var(--border);
+    font-family:var(--font);font-size:13px;cursor:pointer;transition:all .15s;font-weight:500}
+  .btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn-danger {background:rgba(239,68,68,.15);color:var(--danger);border-color:rgba(239,68,68,.4)}
+  .btn-success{background:rgba(34,197,94,.15);color:var(--success);border-color:rgba(34,197,94,.4)}
+  .btn-ghost  {background:transparent;color:var(--muted)}
+  .btn-primary:hover{opacity:.85}
+  .btn-danger:hover {background:rgba(239,68,68,.25)}
+  .btn-ghost:hover  {color:var(--text);background:var(--bg3)}
+
+  /* ── INPUTS ── */
+  input[type=text],input[type=password]{
+    background:var(--bg3);border:1px solid var(--border);color:var(--text);
+    padding:9px 12px;border-radius:8px;font-family:var(--font);font-size:13px;
+    width:100%;outline:none;transition:border-color .15s;
+  }
+  input[type=text]:focus,input[type=password]:focus{border-color:var(--accent)}
+
+  /* ── REG ── */
+  .reg-preview{width:100%;height:220px;background:var(--bg3);border-radius:8px;
+    border:1px dashed var(--border);display:flex;align-items:center;
+    justify-content:center;color:var(--muted);font-size:13px;position:relative;overflow:hidden}
+  .reg-preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px}
+  .reg-preview canvas{position:absolute;inset:0;width:100%;height:100%}
+  .reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  /* ── ADMIN BADGE ── */
+  .admin-only-badge{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;
+    font-size:10px;font-weight:600;font-family:var(--mono);
+    background:rgba(239,68,68,.12);color:var(--danger);border:1px solid rgba(239,68,68,.3);
+  }
+
+  /* ── TABS ── */
+  .tabs{display:flex;gap:2px;background:var(--bg3);padding:3px;border-radius:8px;margin-bottom:16px;flex-wrap:wrap}
+  .tab{flex:1;padding:7px;text-align:center;font-size:12px;border-radius:6px;
+    cursor:pointer;color:var(--muted);transition:all .15s;white-space:nowrap}
+  .tab.active{background:var(--bg2);color:var(--text);font-weight:500}
+
+  /* ── PAGE TABS (Attack Logs vs Access Logs) ── */
+  .page-tabs{display:flex;gap:2px;background:var(--bg3);padding:3px;border-radius:8px;margin-bottom:16px}
+  .page-tab{flex:1;padding:10px;text-align:center;font-size:13px;border-radius:6px;
+    cursor:pointer;color:var(--muted);transition:all .15s;font-weight:500}
+  .page-tab.active{background:var(--bg2);color:var(--text)}
+  .page-tab.danger-tab.active{color:var(--danger)}
+  .page-tab.success-tab.active{color:var(--success)}
+
+  /* ── LOG TABLE ── */
+  .log-section{display:none}
+  .log-section.active{display:flex;flex-direction:column;gap:6px}
+
+  /* ── ACCESS LOG ENTRY ── */
+  .access-entry{
+    display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:start;
+    background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+    padding:10px 12px;font-size:12px;
+  }
+  .access-entry.authorized{border-color:rgba(34,197,94,.25)}
+  .access-entry.unauthorized{border-color:rgba(245,158,11,.25)}
+  .access-username{font-weight:700;font-size:13px}
+  .access-label{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+  .access-ip{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+
+  /* ── SEV BARS ── */
+  .sev-bar{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;margin-top:6px}
+  .sev-fill{height:100%;border-radius:3px;transition:width .5s}
+  .sev-fill.critical{background:var(--danger)}
+  .sev-fill.high    {background:var(--warn)}
+  .sev-fill.medium  {background:var(--purple)}
+
+  .page{display:none}
+  .page.active{display:flex;flex-direction:column;gap:20px}
+</style>
+</head>
+<body>
+
+<!-- ════════ LOGIN OVERLAY ════════ -->
+<div id="login-overlay">
+  <div class="login-box">
+    <div>
+      <h2>⬡ FaceGuard</h2>
+      <p>Sign in to access the attack detection system</p>
+    </div>
+    <div class="login-role-tabs">
+      <div class="login-role-tab active" onclick="selectRole('admin',this)">🔐 Admin</div>
+      <div class="login-role-tab" onclick="selectRole('monitor',this)">◉ Monitor</div>
+    </div>
+    <div class="login-field">
+      <label>Username</label>
+      <input class="login-input" type="text" id="login-user" placeholder="Enter username" autocomplete="username"/>
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input class="login-input" type="password" id="login-pass" placeholder="Enter password" autocomplete="current-password"/>
+    </div>
+    <button type="button" class="login-btn" onclick="doLogin()">Sign In →</button>
+    <div class="login-err" id="login-err">✗ Invalid credentials. Please try again.</div>
+  </div>
+</div>
+
+<!-- ════════ GLOBAL ALERT BAR ════════ -->
+<div id="global-alert-bar">
+  <div class="alert-bar-left">
+    <div class="alert-pulse"></div>
+    <span id="alert-bar-text">⚠ ATTACK DETECTED</span>
+  </div>
+  <button type="button" class="alert-bar-close" onclick="closeAlertBar()">✕ Dismiss</button>
+</div>
+
+<!-- ════════ TOAST CONTAINER ════════ -->
+<div id="toast-container"></div>
+
+<div class="layout" id="app-layout" style="display:none">
+
+<!-- ──── Sidebar ──── -->
+<nav class="sidebar">
+  <div class="logo">
+    <h1>⬡ FaceGuard</h1>
+    <p>v1.1 · Attack Detection</p>
+  </div>
+
+  <div class="user-badge">
+    <div class="user-avatar admin" id="user-avatar">A</div>
+    <div>
+      <div class="user-name" id="user-disp">Admin</div>
+      <div class="user-role" id="user-role-disp">Administrator</div>
+    </div>
+  </div>
+
+  <div class="monitor-live-badge" id="monitor-live-badge">
+    <div class="monitor-live-dot"></div> LIVE MONITORING
+  </div>
+
+  <div class="nav-item active" onclick="showPage('dashboard',this)" id="nav-dashboard">
+    <span class="nav-icon">◈</span> Dashboard <span class="status-dot" id="ws-dot"></span>
+  </div>
+  <div class="nav-item" onclick="showPage('monitor',this)" id="nav-monitor">
+    <span class="nav-icon">◉</span> Live Monitor
+  </div>
+  <div class="nav-item" onclick="guardedRegNav(this)" id="nav-register">
+    <span class="nav-icon">◎</span> Face Registration
+    <span class="nav-badge" id="reg-lock">ADMIN</span>
+  </div>
+  <div class="nav-item" onclick="showPage('attacks',this)" id="nav-attacks">
+    <span class="nav-icon">⚠</span> Attack Logs
+  </div>
+  <div class="nav-item" onclick="showPage('access',this)" id="nav-access">
+    <span class="nav-icon">🗂</span> Access Logs
+  </div>
+  <div class="nav-item" onclick="showPage('demo',this)" id="nav-demo">
+    <span class="nav-icon">⚡</span> Demo / Simulate
+  </div>
+  <div class="nav-item" onclick="showPage('integrity',this)" id="nav-integrity">
+    <span class="nav-icon">⬢</span> File Integrity
+  </div>
+
+  <div style="padding:12px 14px;border-top:1px solid var(--border);margin-top:8px">
+    <div style="font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:4px">API ENDPOINT</div>
+    <input type="text" id="api-url" value="http://localhost:8000" style="font-size:11px;padding:5px 8px"/>
+  </div>
+
+  <div class="logout-btn" onclick="doLogout()">⎋ Sign Out</div>
+</nav>
+
+<!-- ──── Main content ──── -->
+<main class="main">
+
+<!-- ══ DASHBOARD ══ -->
+<div class="page active" id="page-dashboard">
+  <div class="header">
+    <div>
+      <h2>Security Dashboard</h2>
+      <div class="meta" id="last-update">Connecting…</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="badge badge-success" id="status-badge">● MONITORING</span>
+      <button type="button" class="btn btn-ghost" onclick="refreshStats()">↻ Refresh</button>
+    </div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card" style="--c:var(--danger)">
+      <div class="val" id="s-total">0</div><div class="lbl">Total Attacks</div>
+    </div>
+    <div class="stat-card" style="--c:var(--warn)">
+      <div class="val" id="s-spoof">0</div><div class="lbl">Photo Spoof</div>
+    </div>
+    <div class="stat-card" style="--c:var(--purple)">
+      <div class="val" id="s-deep">0</div><div class="lbl">Deepfake</div>
+    </div>
+    <div class="stat-card" style="--c:var(--teal)">
+      <div class="val" id="s-tamper">0</div><div class="lbl">File Tamper</div>
+    </div>
+    <div class="stat-card" style="--c:var(--accent)">
+      <div class="val" id="s-intr">0</div><div class="lbl">Intrusions</div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Attacks over time (last 60 min)</div>
+      <canvas id="timeline-chart" height="140"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Attack distribution</div>
+      <canvas id="donut-chart" height="200"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Live Activity Feed</span>
+      <button type="button" class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="clearFeed()">Clear</button>
+    </div>
+    <div class="feed" id="attack-feed">
+      <div data-empty style="color:var(--muted);font-size:12px;text-align:center;padding:20px">Waiting for events…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LIVE MONITOR ══ -->
+<div class="page" id="page-monitor">
+  <div class="header">
+    <h2>Live Camera Monitor</h2>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn btn-success" onclick="startMonitor()">▶ Start</button>
+      <button type="button" class="btn btn-danger"  onclick="stopMonitor()">■ Stop</button>
+    </div>
+  </div>
+  <div class="camera-row">
+    <div class="card" style="padding:12px">
+      <div class="cam-box" id="cam-box">
+        <div class="cam-placeholder" id="cam-placeholder">📷 Click Start to begin monitoring</div>
+        <video id="mon-video" autoplay muted playsinline style="display:none"></video>
+        <canvas id="mon-canvas" style="display:none"></canvas>
+        <div class="cam-overlay" id="cam-overlay"></div>
+        <div class="cam-label" id="cam-label" style="color:var(--muted)">● STOPPED</div>
+        <div class="cam-verify-label" id="cam-verify-label"></div>
+      </div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:0">
+      <div class="card-title">Live detector results</div>
+      <div id="detector-results" style="flex:1">
+        <div style="color:var(--muted);font-size:12px">Start camera to see results</div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px">
+        <div class="card-title" style="margin-bottom:8px">Analysis speed</div>
+        <input type="range" min="300" max="3000" step="100" value="600" id="interval-slider"
+          style="width:100%;accent-color:var(--accent)"
+          oninput="document.getElementById('interval-label').textContent=this.value+'ms';updateMonitorInterval()"/>
+        <div style="display:flex;justify-content:space-between;margin-top:4px">
+          <span style="font-size:10px;color:var(--muted)">Fast 300ms</span>
+          <span style="font-size:11px;color:var(--accent);font-family:var(--mono)" id="interval-label">600ms</span>
+          <span style="font-size:10px;color:var(--muted)">Slow 3s</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Monitor Activity Log</div>
+    <div class="feed" id="monitor-feed">
+      <div data-empty style="color:var(--muted);font-size:12px;text-align:center;padding:16px">No activity yet — start camera</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FACE REGISTRATION (admin only) ══ -->
+<div class="page" id="page-register">
+  <div class="header">
+    <div>
+      <h2>Face Registration</h2>
+      <span class="admin-only-badge">🔐 Admin Only</span>
+    </div>
+  </div>
+  <div id="reg-denied" style="display:none">
+    <div class="card" style="text-align:center;padding:48px;border-color:rgba(239,68,68,.3)">
+      <div style="font-size:48px;margin-bottom:16px">🔐</div>
+      <div style="font-size:18px;font-weight:600;color:var(--danger);margin-bottom:8px">Access Denied</div>
+      <div style="font-size:13px;color:var(--muted)">Face registration is restricted to administrators only.<br>Contact your system administrator.</div>
+    </div>
+  </div>
+  <div id="reg-form">
+    <div class="reg-grid">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-title">Register New Face</div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:4px">USER ID</div>
+          <input type="text" id="reg-id" placeholder="e.g. u001"/>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:4px">FULL NAME</div>
+          <input type="text" id="reg-name" placeholder="e.g. John Doe"/>
+        </div>
+        <div class="reg-preview" id="reg-preview">
+          <span id="reg-hint">Click Camera to start</span>
+          <video id="reg-video" autoplay muted playsinline style="display:none"></video>
+          <canvas id="reg-canvas" style="display:none"></canvas>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn btn-ghost" onclick="startRegCamera()">📷 Camera</button>
+          <button type="button" class="btn btn-ghost" onclick="captureForReg()">⊙ Capture</button>
+          <button type="button" class="btn btn-primary" onclick="submitRegistration()" style="margin-left:auto">Register →</button>
+        </div>
+        <div id="reg-status" style="font-size:12px;color:var(--muted);font-family:var(--mono)"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Registered Users</div>
+        <div id="user-list" style="display:flex;flex-direction:column;gap:8px;max-height:400px;overflow-y:auto">
+          <div style="color:var(--muted);font-size:12px">Loading…</div>
+        </div>
+        <button type="button" class="btn btn-ghost" style="margin-top:12px;width:100%;font-size:12px" onclick="loadUsers()">↻ Refresh</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ATTACK LOGS (security threats only) ══ -->
+<div class="page" id="page-attacks">
+  <div class="header">
+    <h2>Attack Logs</h2>
+    <button type="button" class="btn btn-ghost" onclick="loadAttackLogs()">↻ Refresh</button>
+  </div>
+  <div style="font-size:12px;color:var(--muted);background:rgba(239,68,68,.07);
+    border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 14px;
+    font-family:var(--mono)">
+    ⚠ This log shows security threats only (spoof, deepfake, file tamper, adversarial, intrusion).
+    For face access events see <strong style="color:var(--text)">Access Logs</strong>.
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <div class="tab active" onclick="filterAttackLogs('all',this)">All Threats</div>
+      <div class="tab" onclick="filterAttackLogs('photo_spoof',this)">Photo Spoof</div>
+      <div class="tab" onclick="filterAttackLogs('deepfake',this)">Deepfake</div>
+      <div class="tab" onclick="filterAttackLogs('file_tamper',this)">File Tamper</div>
+      <div class="tab" onclick="filterAttackLogs('adversarial',this)">Adversarial</div>
+      <div class="tab" onclick="filterAttackLogs('intrusion',this)">Intrusion</div>
+    </div>
+    <div id="attack-log-table" style="display:flex;flex-direction:column;gap:6px;max-height:520px;overflow-y:auto">
+      <div style="color:var(--muted);font-size:12px;text-align:center;padding:20px">Loading…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ACCESS LOGS (authorized / unauthorized faces) ══ -->
+<div class="page" id="page-access">
+  <div class="header">
+    <h2>Access Logs</h2>
+    <button type="button" class="btn btn-ghost" onclick="loadAccessLogs()">↻ Refresh</button>
+  </div>
+  <div style="font-size:12px;color:var(--muted);background:rgba(34,197,94,.06);
+    border:1px solid rgba(34,197,94,.2);border-radius:8px;padding:10px 14px;
+    font-family:var(--mono)">
+    ✅ This log shows face recognition access events — who was granted or denied entry.
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <div class="tab active" onclick="filterAccessLogs('all',this)">All</div>
+      <div class="tab" style="color:var(--success)" onclick="filterAccessLogs('authorized',this)">✓ Authorized</div>
+      <div class="tab" style="color:var(--warn)" onclick="filterAccessLogs('unauthorized',this)">✗ Unauthorized</div>
+    </div>
+    <div id="access-log-table" style="display:flex;flex-direction:column;gap:6px;max-height:520px;overflow-y:auto">
+      <div style="color:var(--muted);font-size:12px;text-align:center;padding:20px">Loading…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DEMO ══ -->
+<div class="page" id="page-demo">
+  <div class="header">
+    <div>
+      <h2>Demo Attack Simulator</h2>
+      <div class="meta">Inject synthetic attacks for your presentation</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title" style="color:var(--warn)">⚠ Photo Spoofing</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">Printed photo / tablet screen attack. Detected via LBP texture + frequency analysis.</p>
+      <div class="sev-bar"><div class="sev-fill high" style="width:80%"></div></div>
+      <div style="font-size:11px;color:var(--muted)">Severity: 8/10</div>
+      <button type="button" class="btn btn-danger" onclick="simulateAttack('photo_spoof')">⚡ Simulate</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title" style="color:var(--danger)">⚠ Deepfake Video</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">AI-generated face video. Detected via JPEG artifact + colour inconsistency.</p>
+      <div class="sev-bar"><div class="sev-fill critical" style="width:90%"></div></div>
+      <div style="font-size:11px;color:var(--muted)">Severity: 9/10</div>
+      <button type="button" class="btn btn-danger" onclick="simulateAttack('deepfake')">⚡ Simulate</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title" style="color:var(--danger)">⚠ File Tampering</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">Database or model file modification. Detected via SHA-256 hash comparison.</p>
+      <div class="sev-bar"><div class="sev-fill critical" style="width:100%"></div></div>
+      <div style="font-size:11px;color:var(--muted)">Severity: 10/10</div>
+      <button type="button" class="btn btn-danger" onclick="simulateAttack('file_tamper')">⚡ Simulate</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title" style="color:var(--purple)">⚠ Adversarial Input</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">Invisible pixel perturbations. Detected via noise estimation + HF kurtosis.</p>
+      <div class="sev-bar"><div class="sev-fill medium" style="width:70%"></div></div>
+      <div style="font-size:11px;color:var(--muted)">Severity: 7/10</div>
+      <button type="button" class="btn btn-danger" onclick="simulateAttack('adversarial')">⚡ Simulate</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title" style="color:var(--danger)">⚠ Brute Force</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">Rapid failed auth attempts. Detected via sliding window failure rate.</p>
+      <div class="sev-bar"><div class="sev-fill critical" style="width:90%"></div></div>
+      <div style="font-size:11px;color:var(--muted)">Severity: 9/10</div>
+      <button type="button" class="btn btn-danger" onclick="simulateAttack('intrusion')">⚡ Simulate</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;border-color:var(--accent)">
+      <div class="card-title" style="color:var(--accent)">⚡ Full Demo Sequence</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">Fire all attack types in sequence with 1.5s delays. Perfect for live presentation.</p>
+      <div class="sev-bar"><div class="sev-fill critical" style="width:100%"></div></div>
+      <div style="font-size:11px;color:var(--muted)">All attack types</div>
+      <button type="button" class="btn btn-primary" onclick="simulateAll()">⚡ Run All Attacks</button>
+    </div>
+  </div>
+  <div class="card" id="demo-output" style="display:none">
+    <div class="card-title">Last simulation output</div>
+    <pre id="demo-pre" style="font-family:var(--mono);font-size:11px;color:var(--muted);white-space:pre-wrap;max-height:180px;overflow-y:auto"></pre>
+  </div>
+</div>
+
+<!-- ══ FILE INTEGRITY ══ -->
+<div class="page" id="page-integrity">
+  <div class="header">
+    <h2>File Integrity Monitor</h2>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn btn-ghost" onclick="setBaseline()">⊕ Set Baseline</button>
+      <button type="button" class="btn btn-primary" onclick="checkIntegrity()">↻ Check Now</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Monitored files</div>
+    <div id="integrity-results" style="display:flex;flex-direction:column;gap:8px">
+      <div style="color:var(--muted);font-size:12px">Click "Check Now" to verify file integrity</div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div><!-- end .layout -->
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════════
+//  SESSION
+// ══════════════════════════════════════════════════════
+function saveSession(user, role) {
+  sessionStorage.setItem('fg_user', user);
+  sessionStorage.setItem('fg_role', role);
+}
+function clearSession() {
+  sessionStorage.removeItem('fg_user');
+  sessionStorage.removeItem('fg_role');
+}
+function loadSession() {
+  return {
+    user: sessionStorage.getItem('fg_user'),
+    role: sessionStorage.getItem('fg_role'),
+  };
+}
+
+let currentUser = null;
+let currentRole = null;
+
+// ══════════════════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════════════════
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+const USERS = {
+  admin:   { hash:'240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', role:'admin',   label:'Administrator' },
+  monitor: { hash:'d4120d4f638a4bdd0f397e975b71b117583f4fdb35c60aeb5416fa922651a465', role:'monitor', label:'Monitor User'  },
+};
+
+function selectRole(role, el) {
+  document.querySelectorAll('.login-role-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-user').focus();
+}
+
+async function doLogin() {
+  const u    = document.getElementById('login-user').value.trim().toLowerCase();
+  const p    = document.getElementById('login-pass').value;
+  const err  = document.getElementById('login-err');
+  const info = USERS[u];
+  if (!info) { showLoginError(err); return; }
+  const hashed = await sha256(p);
+  if (hashed !== info.hash) { showLoginError(err); return; }
+
+  currentUser = u;
+  currentRole = info.role;
+  saveSession(u, info.role);
+  document.getElementById('login-overlay').classList.add('hidden');
+  document.getElementById('app-layout').style.display = 'grid';
+  applyRoleUI();
+  initApp();
+}
+
+function showLoginError(err) {
+  err.style.display = 'block';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-pass').focus();
+  setTimeout(() => err.style.display = 'none', 3000);
+}
+
+function doLogout() {
+  stopMonitor();
+  currentUser = null; currentRole = null;
+  clearSession();
+  document.getElementById('login-overlay').classList.remove('hidden');
+  document.getElementById('app-layout').style.display = 'none';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+function applyRoleUI() {
+  const av = document.getElementById('user-avatar');
+  av.textContent = currentUser.charAt(0).toUpperCase();
+  av.className   = 'user-avatar ' + currentRole;
+  document.getElementById('user-disp').textContent      = currentUser;
+  document.getElementById('user-role-disp').textContent = USERS[currentUser].label;
+
+  const regNav = document.getElementById('nav-register');
+  if (currentRole !== 'admin') {
+    regNav.classList.add('admin-nav');
+  } else {
+    regNav.classList.remove('admin-nav');
+  }
+}
+
+function guardedRegNav(el) {
+  showPage('register', el);
+}
+
+function applyRegAccess() {
+  const denied = document.getElementById('reg-denied');
+  const form   = document.getElementById('reg-form');
+  if (currentRole === 'admin') {
+    denied.style.display = 'none';
+    form.style.display   = 'block';
+    loadUsers();
+  } else {
+    denied.style.display = 'block';
+    form.style.display   = 'none';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const sess = loadSession();
+  if (sess.user && USERS[sess.user]) {
+    currentUser = sess.user;
+    currentRole = USERS[sess.user].role;
+    document.getElementById('login-overlay').classList.add('hidden');
+    document.getElementById('app-layout').style.display = 'grid';
+    applyRoleUI();
+    initApp();
+  }
+  document.getElementById('login-pass').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+  document.getElementById('login-user').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('login-pass').focus();
+  });
+  document.getElementById('api-url').addEventListener('change', e => {
+    API = cleanAPI(e.target.value);
+    document.getElementById('api-url').value = API;
+    connectWS();
+  });
+});
+
+// ══════════════════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════════════════
+function cleanAPI(url) {
+  url = url.trim().replace(/\/+$/, '');
+  if (!url.startsWith('http')) url = 'http://' + url;
+  return url;
+}
+let API = cleanAPI('http://localhost:8000');
+
+const ATTACK_COLORS = {
+  photo_spoof:'#f59e0b', deepfake:'#ef4444', file_tamper:'#ef4444',
+  adversarial:'#a855f7', intrusion:'#ef4444',
+};
+const ATTACK_LABELS = {
+  photo_spoof:'Photo Spoof', deepfake:'Deepfake Video', file_tamper:'File Tamper',
+  adversarial:'Adversarial Input', intrusion:'Brute Force / Intrusion',
+};
+const ATTACK_ICONS = {
+  photo_spoof:'📷', deepfake:'🎭', file_tamper:'📁',
+  adversarial:'⚡', intrusion:'🔐',
+};
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+let ws = null;
+let timelineChart, donutChart;
+
+function initApp() {
+  initCharts();
+  refreshStats();
+  connectWS();
+  setInterval(refreshStats, 12000);
+}
+
+// ══════════════════════════════════════════════════════
+//  WEBSOCKET
+//  Handles: attack_detected, file_tampered → fireAlerts (threat only)
+//           access_granted                 → logAccessGranted  (no alert bar)
+//           access_denied                  → logAccessDenied   (warn toast)
+//           heartbeat / connected          → updateStats
+// ══════════════════════════════════════════════════════
+function connectWS() {
+  if (!currentUser) return;
+  if (ws) { try { ws.close(); } catch(_) {} }
+  const wsUrl = API.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:') + '/ws';
+  try {
+    ws = new WebSocket(wsUrl);
+    ws.onopen = () => {
+      document.getElementById('ws-dot').style.background = 'var(--success)';
+      document.getElementById('status-badge').textContent  = '● MONITORING';
+      document.getElementById('status-badge').className    = 'badge badge-success';
+    };
+    ws.onclose = () => {
+      document.getElementById('ws-dot').style.background = 'var(--danger)';
+      if (currentUser) setTimeout(connectWS, 4000);
+    };
+    ws.onmessage = e => {
+      try {
+        const msg = JSON.parse(e.data);
+
+        // ── Real security threats ──────────────────────────────────────
+        // Skip simulated events that were already fired locally by simulateAttack()
+        if (msg.event === 'attack_detected' || msg.event === 'file_tampered') {
+          const isSimulated = msg.data && msg.data.simulated;
+          if (!isSimulated) fireAlerts(msg.data);
+        }
+
+        // ── Authorized face access ─────────────────────────────────────
+        // Do NOT show alert bar. Show a friendly green toast only.
+        if (msg.event === 'access_granted') {
+          const d = msg.data;
+          const feedEntry = {
+            attack_type: 'authorized',
+            timestamp:   d.timestamp,
+            severity:    0,
+            confidence:  d.confidence,
+            details:     { name: d.username, user_id: d.user_id },
+          };
+          addFeedItem(feedEntry);
+          // Quiet green toast — no beep, no alert bar
+          showToast(
+            { attack_type:'authorized', severity:0, confidence:d.confidence,
+              timestamp:d.timestamp },
+            '✅ Access Granted',
+            'Logged in by ' + d.username + '\n' +
+            new Date(d.timestamp).toLocaleTimeString(),
+            ' ok'
+          );
+          refreshStats();
+          loadAccessLogs();
+        }
+
+        // ── Unauthorized face (no registered match) ────────────────────
+        // Show warn toast + alert bar (but NOT a danger/attack level alert)
+        if (msg.event === 'access_denied') {
+          const d = msg.data;
+          const feedEntry = {
+            attack_type: 'unauthorized',
+            timestamp:   d.timestamp,
+            severity:    6,
+            confidence:  1.0,
+            details:     {},
+          };
+          addFeedItem(feedEntry);
+          showToast(
+            { attack_type:'unauthorized', severity:6, confidence:1.0,
+              timestamp:d.timestamp },
+            '🚫 Unauthorized Face',
+            'Unregistered face detected. Access denied.\n' +
+            new Date(d.timestamp).toLocaleTimeString(),
+            ' warn'
+          );
+          // Warn-level alert bar (orange, not red)
+          const bar  = document.getElementById('global-alert-bar');
+          const text = document.getElementById('alert-bar-text');
+          bar.className = 'warn-bar';
+          text.textContent = '⚠  UNAUTHORIZED FACE — Access denied';
+          bar.style.display = 'flex';
+          clearTimeout(bar._t);
+          bar._t = setTimeout(closeAlertBar, 6000);
+          playBeep(6);
+          refreshStats();
+          loadAccessLogs();
+        }
+
+        if (msg.stats) updateStats(msg.stats);
+      } catch(e) { console.warn('[FaceGuard] WS message parse error:', e); }
+    };
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════════
+//  ALERT SYSTEM — only for real security threats
+// ══════════════════════════════════════════════════════
+function fireAlerts(data) {
+  if (!data) return;
+  const attacks = data.attacks || [];
+  attacks.forEach(a => {
+    addFeedItem(a);
+    showToast(a);
+    showAlertBar(a);
+  });
+  if (attacks.length > 0) {
+    playBeep(Math.max(...attacks.map(a => a.severity || 0)));
+    refreshStats();
+  }
+}
+
+function showAlertBar(attack) {
+  if (!currentUser) return;
+  const bar  = document.getElementById('global-alert-bar');
+  const text = document.getElementById('alert-bar-text');
+  const sev  = attack.severity || 0;
+  const label = ATTACK_LABELS[attack.attack_type] || attack.attack_type;
+  const conf  = attack.confidence ? ' — ' + (attack.confidence*100).toFixed(1) + '% conf' : '';
+  bar.className = sev >= 9 ? '' : 'warn-bar';
+  text.textContent = '⚠  ' + label.toUpperCase() + ' DETECTED' + conf + '  |  Severity ' + sev + '/10';
+  // Force CSS animation to replay by toggling display off then on
+  bar.style.display = 'none';
+  bar.offsetHeight;   // force reflow
+  bar.style.display = 'flex';
+  clearTimeout(bar._t);
+  bar._t = setTimeout(closeAlertBar, 8000);
+}
+
+function closeAlertBar() {
+  document.getElementById('global-alert-bar').style.display = 'none';
+}
+
+function showToast(attack, title, body, type) {
+  if (!currentUser) return;
+  const sev   = attack.severity || 0;
+  const label = title || ((ATTACK_LABELS[attack.attack_type] || attack.attack_type) + ' Detected');
+  const icon  = ATTACK_ICONS[attack.attack_type] || (attack.attack_type === 'authorized' ? '✅' : attack.attack_type === 'unauthorized' ? '🚫' : '⚠');
+  const conf  = attack.confidence ? (attack.confidence*100).toFixed(1) + '%' : '—';
+  const ts    = new Date(attack.timestamp || Date.now()).toLocaleTimeString();
+  const bdy   = body || ('Confidence: ' + conf + '  ·  Severity: ' + sev + '/10\n' + ts);
+  const cls   = type || (sev >= 9 ? '' : sev >= 7 ? ' warn' : ' info');
+  const dur   = 7000;
+
+  const t = document.createElement('div');
+  t.className = 'toast' + cls;
+  t.innerHTML =
+    '<div class="toast-header">' +
+      '<span class="toast-icon">' + icon + '</span>' +
+      '<span class="toast-title">' + label + '</span>' +
+      '<button type="button" class="toast-close" onclick="this.closest(\'.toast\').remove()">✕</button>' +
+    '</div>' +
+    '<div class="toast-body">' + bdy + '</div>' +
+    '<div class="toast-progress"><div class="toast-progress-fill" style="animation-duration:' + dur + 'ms"></div></div>';
+
+  const c = document.getElementById('toast-container');
+  c.prepend(t);
+  t.addEventListener('click', () => t.remove());
+  setTimeout(() => {
+    t.style.animation = 'toast-out .3s ease forwards';
+    setTimeout(() => t.remove(), 300);
+  }, dur);
+  const all = c.querySelectorAll('.toast');
+  if (all.length > 5) all[all.length-1].remove();
+}
+
+// ── Shared AudioContext: created once, resumed on user interaction ──
+let _audioCtx = null;
+function _getAudioCtx() {
+  if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (_audioCtx.state === 'suspended') _audioCtx.resume();
+  return _audioCtx;
+}
+// Unlock audio on any user click or keypress
+['click','keydown','touchstart'].forEach(ev =>
+  document.addEventListener(ev, () => { try { _getAudioCtx(); } catch(_){} }, {passive:true})
+);
+
+function playBeep(severity) {
+  try {
+    const ctx  = _getAudioCtx();
+    if (!ctx) return;
+    const now  = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    if (severity >= 9) {
+      // Triple urgent chirp — critical
+      [0, 0.18, 0.36].forEach(off => {
+        const o = ctx.createOscillator();
+        o.connect(gain); o.type = 'square'; o.frequency.value = 980;
+        gain.gain.setValueAtTime(0.35, now + off);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.14);
+        o.start(now + off); o.stop(now + off + 0.14);
+      });
+    } else if (severity >= 7) {
+      // Double beep — high severity
+      [0, 0.22].forEach(off => {
+        const o = ctx.createOscillator();
+        o.connect(gain); o.type = 'square'; o.frequency.value = 720;
+        gain.gain.setValueAtTime(0.28, now + off);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.13);
+        o.start(now + off); o.stop(now + off + 0.13);
+      });
+    } else {
+      // Single tone — medium / low
+      const o = ctx.createOscillator();
+      o.connect(gain); o.type = 'sine'; o.frequency.value = 580;
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      o.start(now); o.stop(now + 0.5);
+    }
+  } catch(e) { console.warn('[FaceGuard] Audio error:', e); }
+}
+
+// ══════════════════════════════════════════════════════
+//  FEED (dashboard live activity — shows both attacks + access)
+// ══════════════════════════════════════════════════════
+function addFeedItem(attack) {
+  _addToFeed('attack-feed', attack, 60);
+}
+function addMonitorFeedItem(attack) {
+  _addToFeed('monitor-feed', attack, 30);
+}
+function _addToFeed(feedId, attack, maxItems) {
+  const feed = document.getElementById(feedId);
+  if (!feed) return;
+  const empty = feed.querySelector('[data-empty]');
+  if (empty) empty.remove();
+
+  const sev   = attack.severity || 0;
+  let dotCls, col, label, icon;
+
+  if (attack.attack_type === 'authorized') {
+    dotCls = 'ok-dot'; col = 'var(--success)';
+    label  = '✅ Logged in by ' + (attack.details && attack.details.name ? attack.details.name : 'Unknown');
+    icon   = '✅';
+  } else if (attack.attack_type === 'unauthorized') {
+    dotCls = 'high'; col = 'var(--warn)';
+    label  = '🚫 Unauthorized Face';
+    icon   = '🚫';
+  } else {
+    dotCls  = sev >= 9 ? 'critical' : sev >= 7 ? 'high' : sev >= 4 ? 'medium' : 'info';
+    col     = ATTACK_COLORS[attack.attack_type] || 'var(--muted)';
+    label   = ATTACK_LABELS[attack.attack_type] || attack.attack_type;
+    icon    = ATTACK_ICONS[attack.attack_type]  || '⚠';
+  }
+
+  const conf  = attack.confidence ? (attack.confidence*100).toFixed(1) + '%' : '—';
+  const ts    = new Date(attack.timestamp || Date.now()).toLocaleTimeString();
+  const demo  = (attack.details && attack.details.simulated)
+              ? ' <span style="font-size:9px;color:var(--muted)">[DEMO]</span>' : '';
+
+  const item = document.createElement('div');
+  item.className = 'feed-item';
+  item.innerHTML =
+    '<div class="feed-dot ' + dotCls + '"></div>' +
+    '<div>' +
+      '<div class="feed-type" style="color:' + col + '">' + label + demo + '</div>' +
+      '<div class="feed-conf">Conf: ' + conf +
+        (sev > 0 ? '  ·  Sev: ' + sev + '/10' : '  ·  Access granted') +
+      '</div>' +
+    '</div>' +
+    '<div class="feed-ts">' + ts + '</div>';
+
+  feed.prepend(item);
+  const all = feed.querySelectorAll('.feed-item');
+  if (all.length > maxItems) all[all.length-1].remove();
+}
+
+function clearFeed() {
+  const f = document.getElementById('attack-feed');
+  f.innerHTML = '<div data-empty style="color:var(--muted);font-size:12px;text-align:center;padding:20px">Feed cleared</div>';
+}
+
+// ══════════════════════════════════════════════════════
+//  ATTACK LOGS (security threats only)
+// ══════════════════════════════════════════════════════
+let allAttackLogs = [];
+let attackFilter  = 'all';
+
+async function loadAttackLogs() {
+  try {
+    const r = await fetch(API + '/api/logs/attacks?limit=200');
+    const d = await r.json();
+    allAttackLogs = d.logs || [];
+    renderAttackLogs();
+  } catch(_) {
+    renderAttackLogs();
+  }
+}
+
+function filterAttackLogs(type, el) {
+  attackFilter = type;
+  document.querySelectorAll('#page-attacks .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderAttackLogs();
+}
+
+function renderAttackLogs() {
+  const logs = attackFilter === 'all'
+    ? allAttackLogs
+    : allAttackLogs.filter(l => l.attack_type === attackFilter);
+
+  const el = document.getElementById('attack-log-table');
+  if (!logs.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:20px">No attack logs for this filter</div>';
+    return;
+  }
+  el.innerHTML = logs.map(l => {
+    const col   = ATTACK_COLORS[l.attack_type] || 'var(--muted)';
+    const sev   = l.severity >= 9 ? 'critical' : l.severity >= 7 ? 'high' : 'medium';
+    const label = ATTACK_LABELS[l.attack_type] || l.attack_type;
+    const icon  = ATTACK_ICONS[l.attack_type]  || '⚠';
+    const conf  = l.confidence ? (l.confidence*100).toFixed(1) + '%' : '—';
+    const demo  = (l.details && l.details.simulated)
+                ? '<span style="font-size:9px;color:var(--muted)"> [DEMO]</span>' : '';
+    return '<div class="feed-item">' +
+      '<div class="feed-dot ' + sev + '"></div>' +
+      '<div>' +
+        '<div class="feed-type" style="color:' + col + '">' + icon + ' ' + label + demo + '</div>' +
+        '<div class="feed-conf">Confidence: ' + conf + '  ·  Severity: ' + l.severity + '/10</div>' +
+      '</div>' +
+      '<div class="feed-ts">' + new Date(l.timestamp).toLocaleString() + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+//  ACCESS LOGS (authorized / unauthorized face events)
+// ══════════════════════════════════════════════════════
+let allAccessLogs  = [];
+let accessFilter   = 'all';
+
+async function loadAccessLogs() {
+  try {
+    const r = await fetch(API + '/api/logs/access?limit=200');
+    const d = await r.json();
+    allAccessLogs = d.logs || [];
+    renderAccessLogs();
+  } catch(_) {
+    // If backend doesn't have /api/logs/access yet, fall back gracefully
+    document.getElementById('access-log-table').innerHTML =
+      '<div style="color:var(--muted);font-size:12px;text-align:center;padding:20px">' +
+      'No access logs available — make sure the updated backend is running.</div>';
+  }
+}
+
+function filterAccessLogs(type, el) {
+  accessFilter = type;
+  document.querySelectorAll('#page-access .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderAccessLogs();
+}
+
+function renderAccessLogs() {
+  const logs = accessFilter === 'all'
+    ? allAccessLogs
+    : allAccessLogs.filter(l => l.event_type === accessFilter);
+
+  const el = document.getElementById('access-log-table');
+  if (!logs.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:20px">No access events for this filter</div>';
+    return;
+  }
+  el.innerHTML = logs.map(l => {
+    const isAuth = l.event_type === 'authorized';
+    const col    = isAuth ? 'var(--success)' : 'var(--warn)';
+    const icon   = isAuth ? '✅' : '🚫';
+    const dotCls = isAuth ? 'ok-dot' : 'high';
+    const conf   = l.confidence ? (l.confidence*100).toFixed(1) + '%' : '—';
+    return '<div class="feed-item" style="border-color:' +
+        (isAuth ? 'rgba(34,197,94,.2)' : 'rgba(245,158,11,.2)') + '">' +
+      '<div class="feed-dot ' + dotCls + '"></div>' +
+      '<div>' +
+        '<div class="feed-type" style="color:' + col + '">' + icon + ' ' +
+          (isAuth ? 'Logged in by <strong>' + l.username + '</strong>'
+                  : 'Unauthorized — access denied') +
+        '</div>' +
+        '<div class="feed-conf">' + l.label +
+          (l.confidence > 0 ? '  ·  Confidence: ' + conf : '') +
+          (l.user_id ? '  ·  ID: ' + l.user_id : '') +
+        '</div>' +
+        (l.client_ip && l.client_ip !== 'unknown'
+          ? '<div style="font-size:10px;color:var(--muted);font-family:var(--mono)">IP: ' + l.client_ip + '</div>'
+          : '') +
+      '</div>' +
+      '<div class="feed-ts">' + new Date(l.timestamp).toLocaleString() + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+//  LIVE MONITOR — continuous, auto-restart
+// ══════════════════════════════════════════════════════
+let monitorTimer  = null;
+let verifyTimer   = null;
+let monStream     = null;
+let isAnalyzing   = false;
+let isVerifying   = false;
+let monitorActive = false;
+
+// Track last verified state for UI overlay only (NOT for suppressing attack alerts)
+let lastVerifiedState = null;   // 'matched' | 'unmatched' | null
+
+async function startMonitor() {
+  if (monitorActive) return;
+  monitorActive = true;
+  await _initCamera();
+}
+
+async function _initCamera() {
+  if (!monitorActive) return;
+  try {
+    monStream = await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:30} }
+    });
+    const vid = document.getElementById('mon-video');
+    vid.srcObject = monStream;
+    vid.style.display = 'block';
+    document.getElementById('cam-placeholder').style.display = 'none';
+    document.getElementById('cam-label').textContent   = '● MONITORING';
+    document.getElementById('cam-label').style.color   = 'var(--success)';
+    document.getElementById('cam-verify-label').style.display = 'block';
+    document.getElementById('cam-verify-label').textContent   = '🔍 Scanning…';
+    document.getElementById('monitor-live-badge').style.display = 'flex';
+    isAnalyzing = false; isVerifying = false;
+
+    monStream.getVideoTracks()[0].addEventListener('ended', () => {
+      if (monitorActive) setTimeout(_initCamera, 2000);
+    });
+    _startTimers();
+  } catch(e) {
+    showToast({ attack_type:'intrusion', severity:0, confidence:0 },
+      '⚠ Camera Error', e.message, ' warn');
+    monitorActive = false;
+    document.getElementById('cam-label').textContent = '● ERROR';
+    document.getElementById('cam-label').style.color = 'var(--danger)';
+  }
+}
+
+function _startTimers() {
+  clearInterval(monitorTimer);
+  clearInterval(verifyTimer);
+  const ms = +document.getElementById('interval-slider').value;
+  monitorTimer = setInterval(analyzeFrame, ms);
+  verifyTimer  = setInterval(verifyFrame, 2500);
+}
+
+function updateMonitorInterval() {
+  if (monitorActive) _startTimers();
+}
+
+function stopMonitor() {
+  monitorActive = false;
+  clearInterval(monitorTimer); monitorTimer = null;
+  clearInterval(verifyTimer);  verifyTimer  = null;
+  if (monStream) { monStream.getTracks().forEach(t => t.stop()); monStream = null; }
+  const vid = document.getElementById('mon-video');
+  vid.srcObject = null; vid.style.display = 'none';
+  document.getElementById('cam-placeholder').style.display = 'flex';
+  document.getElementById('cam-label').textContent    = '● STOPPED';
+  document.getElementById('cam-label').style.color    = 'var(--muted)';
+  document.getElementById('cam-overlay').className    = 'cam-overlay';
+  document.getElementById('cam-verify-label').style.display = 'none';
+  document.getElementById('monitor-live-badge').style.display = 'none';
+  isAnalyzing = false; isVerifying = false;
+  lastVerifiedState = null;
+}
+
+// ── Attack analysis (runs at slider interval)
+// Suppression of false-positives for registered users is handled server-side.
+// This function always fires alerts whenever the backend reports a real threat.
+async function analyzeFrame() {
+  if (isAnalyzing || !monitorActive || !monStream) return;
+  const vid = document.getElementById('mon-video');
+  const cvs = document.getElementById('mon-canvas');
+  if (!vid.srcObject || vid.readyState < 2) return;
+  isAnalyzing = true;
+  cvs.width = 160; cvs.height = 120;
+  cvs.getContext('2d').drawImage(vid, 0, 0, 160, 120);
+  const b64 = cvs.toDataURL('image/jpeg', 0.45);
+  try {
+    const ctrl = new AbortController();
+    const tid  = setTimeout(() => ctrl.abort(), 1800);
+    const r    = await fetch(API + '/api/attacks/analyze', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ image_b64: b64 }), signal: ctrl.signal,
+    });
+    clearTimeout(tid);
+    const d = await r.json();
+    updateDetectorPanel(d);
+    const ov = document.getElementById('cam-overlay');
+    if (d.threat_detected && d.attacks && d.attacks.length > 0) {
+      ov.className = 'cam-overlay threat';
+      fireAlerts(d);
+    } else if (!ov.className.includes('unauthorized')) {
+      ov.className = 'cam-overlay';
+    }
+  } catch(_) { /* network timeout or API offline — skip frame */ } finally {
+    isAnalyzing = false;
+  }
+}
+
+// ── Face verification (runs every 2.5 s)
+let lastUnauthorized = 0;
+async function verifyFrame() {
+  if (isVerifying || !monitorActive || !monStream) return;
+  const vid = document.getElementById('mon-video');
+  const cvs = document.getElementById('mon-canvas');
+  if (!vid.srcObject || vid.readyState < 2) return;
+  isVerifying = true;
+  cvs.width = 320; cvs.height = 240;
+  cvs.getContext('2d').drawImage(vid, 0, 0, 320, 240);
+  const b64 = cvs.toDataURL('image/jpeg', 0.65);
+  try {
+    const ctrl = new AbortController();
+    const tid  = setTimeout(() => ctrl.abort(), 3000);
+    // check_attacks:false — backend handles attack suppression for matched faces.
+    // We call /api/faces/verify which now also logs the access event server-side.
+    const r = await fetch(API + '/api/faces/verify', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ image_b64: b64, check_attacks: false }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(tid);
+    const d  = await r.json();
+    const vr = d.verification || {};
+    const vl = document.getElementById('cam-verify-label');
+    const ov = document.getElementById('cam-overlay');
+
+    if (vr.matched) {
+      // ── AUTHORIZED ──────────────────────────────────────────────────
+      lastVerifiedState = 'matched';
+
+      vl.textContent = '✅ ' + vr.name + ' (' + (vr.confidence*100).toFixed(1) + '%)';
+      vl.style.color = 'var(--success)';
+      if (ov.className.includes('unauthorized')) ov.className = 'cam-overlay';
+
+      // Feed entry (local, so it shows immediately without waiting for WS)
+      const authEntry = {
+        attack_type: 'authorized',
+        timestamp:   new Date().toISOString(),
+        severity:    0,
+        confidence:  vr.confidence,
+        details:     { name: vr.name, user_id: vr.user_id },
+      };
+      addMonitorFeedItem(authEntry);
+      loadAccessLogs();
+
+    } else if (vr.message === 'No face detected' || vr.success === false) {
+      // No face in frame — reset to scanning
+      lastVerifiedState = null;
+      vl.textContent = '🔍 Scanning…';
+      vl.style.color = 'var(--muted)';
+
+    } else {
+      // ── UNAUTHORIZED ────────────────────────────────────────────────
+      lastVerifiedState = 'unmatched';
+
+      vl.textContent = '🚫 UNAUTHORIZED FACE';
+      vl.style.color = 'var(--danger)';
+      ov.className   = 'cam-overlay unauthorized';
+
+      const now = Date.now();
+      if (now - lastUnauthorized > 8000) {   // debounce 8 s
+        lastUnauthorized = now;
+        const unEntry = {
+          attack_type: 'unauthorized',
+          timestamp:   new Date().toISOString(),
+          severity:    6,
+          confidence:  1.0,
+          details:     { reason: 'Unregistered face detected' },
+        };
+        addFeedItem(unEntry);
+        addMonitorFeedItem(unEntry);
+        loadAccessLogs();
+        // The backend's /api/faces/verify already logged the access event
+        // and broadcast access_denied over WS — so we only do local UI here.
+      }
+    }
+  } catch(_) {
+  } finally {
+    isVerifying = false;
+  }
+}
+
+function updateDetectorPanel(data) {
+  const det = data.detector_results || {};
+  const sp  = det.photo_spoof    || {};
+  const df  = det.deepfake       || {};
+  const ad  = det.adversarial    || {};
+  const fi  = det.file_integrity || {};
+  const ir  = det.intrusion      || {};
+  const row = (lbl, val, ok) =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;' +
+    'padding:7px 0;border-bottom:1px solid var(--border)">' +
+      '<span style="font-size:12px;color:var(--muted)">' + lbl + '</span>' +
+      '<span style="color:' + (ok?'var(--success)':'var(--danger)') + ';' +
+        'font-family:var(--mono);font-size:11px;font-weight:600">' + val + '</span>' +
+    '</div>';
+  document.getElementById('detector-results').innerHTML =
+    row('🔍 Liveness / Spoof',  sp.is_spoof        ? 'SPOOF!'    : 'Clean', !sp.is_spoof) +
+    row('🎭 Deepfake',          df.is_deepfake      ? 'DEEPFAKE!' : 'Clean', !df.is_deepfake) +
+    row('⚡ Adversarial',       ad.is_adversarial   ? 'ATTACK!'   : 'Clean', !ad.is_adversarial) +
+    row('📁 File Integrity',    fi.status==='clean' ? 'Intact'    : (fi.status||'—').toUpperCase(), fi.status==='clean') +
+    row('🔐 Brute Force',       ir.is_intrusion     ? 'ALERT!'    : 'Clear', !ir.is_intrusion) +
+    '<div style="margin-top:10px;display:flex;justify-content:space-between">' +
+      '<span style="font-size:11px;color:var(--muted)">Max severity</span>' +
+      '<span style="font-family:var(--mono);font-size:12px;font-weight:700;color:' +
+        (data.max_severity>=9?'var(--danger)':data.max_severity>=7?'var(--warn)':'var(--success)') + '">' +
+        (data.max_severity||0) + '/10</span>' +
+    '</div>';
+}
+
+// ══════════════════════════════════════════════════════
+//  CHARTS
+// ══════════════════════════════════════════════════════
+function initCharts() {
+  const tlCtx = document.getElementById('timeline-chart').getContext('2d');
+  const labels = Array.from({length:12},(_,i) => {
+    const d = new Date(); d.setMinutes(d.getMinutes()-((11-i)*5));
+    return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  });
+  timelineChart = new Chart(tlCtx,{
+    type:'line',
+    data:{labels,datasets:[{label:'Attacks',data:Array(12).fill(0),
+      borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,.1)',
+      borderWidth:2,fill:true,tension:.4,pointBackgroundColor:'#ef4444',pointRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#6b809e',font:{size:10}}},
+        y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#6b809e',font:{size:10}},beginAtZero:true},
+      }}
+  });
+  const dnCtx = document.getElementById('donut-chart').getContext('2d');
+  donutChart = new Chart(dnCtx,{
+    type:'doughnut',
+    data:{labels:['Photo Spoof','Deepfake','File Tamper','Adversarial','Intrusion'],
+      datasets:[{data:[0,0,0,0,0],backgroundColor:['#f59e0b','#ef4444','#dc2626','#a855f7','#3b82f6'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:'#6b809e',font:{size:10},padding:8,boxWidth:10}}}}
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  STATS
+// ══════════════════════════════════════════════════════
+async function refreshStats() {
+  if (!currentUser) return;
+  try {
+    const r = await fetch(API + '/api/stats');
+    const s = await r.json();
+    updateStats(s);
+    document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+  } catch(_) {
+    document.getElementById('last-update').textContent = 'API offline — run: python main.py';
+  }
+}
+function updateStats(s) {
+  document.getElementById('s-total').textContent  = s.total        || 0;
+  document.getElementById('s-spoof').textContent  = s.photo_spoof  || 0;
+  document.getElementById('s-deep').textContent   = s.deepfake     || 0;
+  document.getElementById('s-tamper').textContent = s.file_tamper  || 0;
+  document.getElementById('s-intr').textContent   = (s.intrusion||0)+(s.adversarial||0);
+  if (donutChart) {
+    donutChart.data.datasets[0].data = [
+      s.photo_spoof||0,s.deepfake||0,s.file_tamper||0,s.adversarial||0,s.intrusion||0
+    ];
+    donutChart.update();
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  DEMO SIMULATE
+// ══════════════════════════════════════════════════════
+async function simulateAttack(type) {
+  const sevMap = {photo_spoof:8, deepfake:9, file_tamper:10, adversarial:7, intrusion:9};
+  let entry = null;
+  try {
+    const r = await fetch(API + '/api/attacks/simulate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ attack_type: type }),
+    });
+    const d = await r.json();
+    entry = d.entry || null;
+    document.getElementById('demo-output').style.display = 'block';
+    document.getElementById('demo-pre').textContent = JSON.stringify(d, null, 2);
+  } catch(_) {
+    // API offline — build a local demo entry
+    entry = {
+      timestamp:   new Date().toISOString(),
+      attack_type: type,
+      severity:    sevMap[type] || 7,
+      confidence:  +(0.70 + Math.random() * 0.28).toFixed(4),
+      details:     { simulated: true },
+    };
+    document.getElementById('demo-output').style.display = 'block';
+    document.getElementById('demo-pre').textContent =
+      '// API offline — local simulation\n' + JSON.stringify(entry, null, 2);
+  }
+  // Always fire alerts locally so toast + alert bar + beep work regardless of WS state
+  if (entry) {
+    fireAlerts({ attacks: [entry], max_severity: entry.severity });
+    // Also append to attack log list in memory so it shows on the Attacks page
+    allAttackLogs.unshift(entry);
+  }
+  await refreshStats();
+}
+
+async function simulateAll() {
+  for (const t of ['photo_spoof','deepfake','file_tamper','adversarial','intrusion']) {
+    await simulateAttack(t);
+    await new Promise(r => setTimeout(r,1500));
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  FACE REGISTRATION
+// ══════════════════════════════════════════════════════
+let regCaptured  = null;
+let regCapStream = null;
+
+async function startRegCamera() {
+  if (currentRole !== 'admin') return;
+  try {
+    regCapStream = await navigator.mediaDevices.getUserMedia({video:true});
+    const v = document.getElementById('reg-video');
+    v.srcObject = regCapStream; v.style.display = 'block';
+    document.getElementById('reg-hint').style.display = 'none';
+  } catch(e) {
+    setRegStatus('✗ Camera error: ' + e.message, 'var(--danger)');
+  }
+}
+
+function captureForReg() {
+  if (currentRole !== 'admin') return;
+  const v = document.getElementById('reg-video');
+  const c = document.getElementById('reg-canvas');
+  if (!v.srcObject) { setRegStatus('✗ Start camera first', 'var(--danger)'); return; }
+  c.width = v.videoWidth || 640; c.height = v.videoHeight || 480;
+  c.getContext('2d').drawImage(v,0,0);
+  regCaptured = c.toDataURL('image/jpeg', 0.8);
+  c.style.display = 'block'; v.style.display = 'none';
+  setRegStatus('✓ Image captured — fill details and click Register', 'var(--success)');
+}
+
+async function submitRegistration() {
+  if (currentRole !== 'admin') return;
+  const uid  = document.getElementById('reg-id').value.trim();
+  const name = document.getElementById('reg-name').value.trim();
+  if (!uid || !name) { setRegStatus('✗ Fill in User ID and Name', 'var(--danger)'); return; }
+  if (!regCaptured)  { setRegStatus('✗ Capture a photo first', 'var(--danger)'); return; }
+  setRegStatus('⏳ Registering…', 'var(--muted)');
+  try {
+    const r = await fetch(API + '/api/faces/register', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ user_id:uid, user_name:name, image_b64:regCaptured }),
+    });
+    const d = await r.json();
+    setRegStatus((d.success ? '✓ ' : '✗ ') + d.message, d.success ? 'var(--success)' : 'var(--danger)');
+    if (d.success) {
+      loadUsers();
+      showToast(
+        { attack_type:'authorized', severity:0, confidence:1.0, timestamp:new Date().toISOString() },
+        '✅ Face Registered',
+        uid + ' (' + name + ') registered successfully.',
+        ' ok'
+      );
+    }
+  } catch(_) {
+    setRegStatus('⚠ API offline — run: python main.py', 'var(--warn)');
+  }
+}
+
+function setRegStatus(msg, color) {
+  const el = document.getElementById('reg-status');
+  el.textContent = msg; el.style.color = color;
+}
+
+async function loadUsers() {
+  try {
+    const r     = await fetch(API + '/api/faces');
+    const users = (await r.json()).users || [];
+    const ul    = document.getElementById('user-list');
+    if (!users.length) {
+      ul.innerHTML = '<div style="color:var(--muted);font-size:12px">No users registered yet</div>';
+      return;
+    }
+    ul.innerHTML = users.map(u =>
+      '<div style="display:flex;align-items:center;gap:10px;background:var(--bg3);' +
+      'border:1px solid var(--border);border-radius:8px;padding:10px 12px">' +
+        '<div style="width:34px;height:34px;border-radius:50%;background:rgba(59,130,246,.2);' +
+        'display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent)">' +
+          u.name.charAt(0).toUpperCase() +
+        '</div>' +
+        '<div>' +
+          '<div style="font-size:13px;font-weight:500">' + u.name + '</div>' +
+          '<div style="font-size:10px;color:var(--muted);font-family:var(--mono)">' +
+            u.user_id + ' · ' + new Date(u.registered_at).toLocaleDateString() +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════════
+//  FILE INTEGRITY
+// ══════════════════════════════════════════════════════
+async function setBaseline() {
+  try {
+    const r = await fetch(API + '/api/integrity/baseline');
+    const d = await r.json();
+    document.getElementById('integrity-results').innerHTML =
+      '<div style="color:var(--success);font-size:13px;font-weight:500">✓ Baseline set for ' + (d.files||[]).length + ' files</div>';
+  } catch(_) {
+    document.getElementById('integrity-results').innerHTML =
+      '<div style="color:var(--muted);font-size:12px">API offline</div>';
+  }
+}
+
+async function checkIntegrity() {
+  try {
+    const r = await fetch(API + '/api/integrity/check');
+    const d = await r.json();
+    const el = document.getElementById('integrity-results');
+    if (d.status === 'clean') {
+      el.innerHTML = '<div style="color:var(--success);font-size:13px;font-weight:500">✓ All files intact — no tampering detected</div>';
+    } else if (d.status === 'no_baseline') {
+      el.innerHTML = '<div style="color:var(--warn);font-size:12px">No baseline set. Click "Set Baseline" first.</div>';
+    } else {
+      const items = [...(d.tampered||[]),...(d.missing||[]).map(f=>({file:f,missing:true}))];
+      el.innerHTML = '<div style="color:var(--danger);font-size:13px;font-weight:600;margin-bottom:10px">⚠ ' + items.length + ' file(s) tampered!</div>' +
+        items.map(t =>
+          '<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);' +
+          'border-radius:8px;padding:10px 12px;font-size:11px;font-family:var(--mono);' +
+          'color:var(--danger);margin-bottom:6px">' +
+            '<div>' + t.file + '</div>' +
+            (t.missing ? '<div style="color:var(--warn)">FILE MISSING</div>'
+              : '<div>Expected: ' + t.expected + '</div><div>Actual: ' + t.actual + '</div>') +
+          '</div>'
+        ).join('');
+      fireAlerts({ attacks:[{
+        timestamp:new Date().toISOString(), attack_type:'file_tamper',
+        severity:10, confidence:1.0, details:{ files:items },
+      }], max_severity:10 });
+    }
+  } catch(_) {
+    document.getElementById('integrity-results').innerHTML =
+      '<div style="color:var(--muted);font-size:12px">API offline</div>';
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════════════
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (el) el.classList.add('active');
+  if (id === 'attacks')   loadAttackLogs();
+  if (id === 'access')    loadAccessLogs();
+  if (id === 'register')  applyRegAccess();
+}
+</script>
+</body>
+</html>
